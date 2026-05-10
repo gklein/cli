@@ -25,25 +25,38 @@ const MAX_RETRY_DELAY_SECS: u64 = 60;
 const CONNECT_TIMEOUT_SECS: u64 = 10;
 
 fn build_client_inner() -> Result<reqwest::Client, String> {
+    build_client_inner_with_headers(HeaderMap::new())
+}
+
+pub fn build_client() -> Result<reqwest::Client, crate::error::GwsError> {
+    build_client_with_headers(HeaderMap::new())
+}
+
+/// Builds a configured HTTP client with additional default headers merged in.
+pub fn build_client_with_headers(
+    extra_headers: HeaderMap,
+) -> Result<reqwest::Client, crate::error::GwsError> {
+    build_client_inner_with_headers(extra_headers)
+        .map_err(|message| crate::error::GwsError::Other(anyhow::anyhow!(message)))
+}
+
+fn build_client_inner_with_headers(extra_headers: HeaderMap) -> Result<reqwest::Client, String> {
     let mut headers = HeaderMap::new();
     let name = env!("CARGO_PKG_NAME");
     let version = env!("CARGO_PKG_VERSION");
 
-    // Format: gl-rust/name-version (the gl-rust/ prefix is fixed)
     let client_header = format!("gl-rust/{}-{}", name, version);
     if let Ok(header_value) = HeaderValue::from_str(&client_header) {
         headers.insert("x-goog-api-client", header_value);
     }
+
+    headers.extend(extra_headers);
 
     reqwest::Client::builder()
         .default_headers(headers)
         .connect_timeout(std::time::Duration::from_secs(CONNECT_TIMEOUT_SECS))
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
-}
-
-pub fn build_client() -> Result<reqwest::Client, crate::error::GwsError> {
-    build_client_inner().map_err(|message| crate::error::GwsError::Other(anyhow::anyhow!(message)))
 }
 
 /// Returns a shared reqwest client clone backed by a single global connection pool.

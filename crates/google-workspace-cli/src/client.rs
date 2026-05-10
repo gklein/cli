@@ -12,6 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! HTTP client — re-exports from `google_workspace` library crate.
+//! HTTP client — wraps the library crate's client with quota-project header.
 
-pub use google_workspace::client::*;
+pub use google_workspace::client::{send_with_retry, shared_client};
+
+use reqwest::header::{HeaderMap, HeaderValue};
+
+pub fn build_client() -> Result<reqwest::Client, crate::error::GwsError> {
+    let mut extra = HeaderMap::new();
+    if let Some(project) = crate::auth::get_quota_project() {
+        if let Ok(val) = HeaderValue::from_str(&project) {
+            extra.insert("x-goog-user-project", val);
+        }
+    }
+    google_workspace::client::build_client_with_headers(extra)
+}

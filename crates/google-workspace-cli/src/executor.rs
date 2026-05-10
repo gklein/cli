@@ -187,11 +187,6 @@ async fn build_http_request(
         }
     }
 
-    // Set quota project from ADC for billing/quota attribution
-    if let Some(quota_project) = crate::auth::get_quota_project() {
-        request = request.header("x-goog-user-project", quota_project);
-    }
-
     let mut all_query_params = input.query_params.clone();
     if let Some(pt) = page_token {
         all_query_params.push(("pageToken".to_string(), pt.to_string()));
